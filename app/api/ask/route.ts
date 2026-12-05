@@ -5,6 +5,11 @@ import { NextRequest, NextResponse } from "next/server";
 import { generateEmbedding, toVectorLiteral } from "@/lib/embeddings";
 import { ai } from "@/lib/embeddings";
 import { checkRateLimit, RATE_LIMITS } from "@/lib/rate-limit";
+import {
+  isRecord,
+  readJsonBody,
+  MAX_QUESTION_LENGTH,
+} from "@/lib/security";
 
 export const runtime = "nodejs";
 
@@ -48,9 +53,30 @@ export async function POST(request: NextRequest) {
     const limited = checkRateLimit(`ask:${user.id}`, RATE_LIMITS.ask.limit, RATE_LIMITS.ask.windowMs);
     if (limited) return limited;
 
-    const { question, sessionId, workspaceId } = await request.json();
-    if (!question || typeof question !== "string" || !question.trim()) {
+    const body = await readJsonBody(request);
+    if (!body.ok) {
+      return NextResponse.json({ error: body.error }, { status: body.status });
+    }
+    if (!isRecord(body.data)) {
+      return NextResponse.json({ error: "Invalid request body" }, { status: 400 });
+    }
+
+    const { question, sessionId, workspaceId } = body.data;
+    const trimmedQuestion = typeof question === "string" ? question.trim() : "";
+    if (!trimmedQuestion) {
       return NextResponse.json({ error: "Question is required" }, { status: 400 });
+    }
+    if (trimmedQuestion.length > MAX_QUESTION_LENGTH) {
+      return NextResponse.json(
+        { error: `Question must be ${MAX_QUESTION_LENGTH} characters or fewer` },
+        { status: 400 },
+      );
+    }
+    if (sessionId !== undefined && typeof sessionId !== "string") {
+      return NextResponse.json({ error: "Invalid sessionId" }, { status: 400 });
+    }
+    if (workspaceId !== undefined && typeof workspaceId !== "string") {
+      return NextResponse.json({ error: "Invalid workspaceId" }, { status: 400 });
     }
 
     let session: Awaited<ReturnType<typeof prisma.chatSession.findUnique>> | null = null;
@@ -61,7 +87,7 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    const queryEmbedding = await generateEmbedding(question.trim());
+    const queryEmbedding = await generateEmbedding(trimmedQuestion);
     if (!queryEmbedding) {
       return NextResponse.json(
         { error: "Failed to generate query embedding. Check your GOOGLE_API_KEY." },
@@ -73,7 +99,7 @@ export async function POST(request: NextRequest) {
     // doesn't leave an empty orphan session in the sidebar.
     if (!session) {
       session = await prisma.chatSession.create({
-        data: { title: question.trim().slice(0, 80), userId: user.id },
+        data: { title: trimmedQuestion.slice(0, 80), userId: user.id },
       });
     }
 
@@ -110,7 +136,7 @@ export async function POST(request: NextRequest) {
 
     const context = buildContext(scored);
 
-    const prompt = `Context:\n\n${context}\n\nQuestion:\n${question.trim()}`;
+    const prompt = `Context:\n\n${context}\n\nQuestion:\n${trimmedQuestion}`;
 
     const seen = new Set<string>();
     const sources = scored
@@ -145,7 +171,7 @@ export async function POST(request: NextRequest) {
         const persistMessages = async (answerText: string) => {
           await prisma.chatMessage.createMany({
             data: [
-              { role: "USER", content: question.trim(), sessionId: session.id },
+              { role: "USER", content: trimmedQuestion, sessionId: session.id },
               {
                 role: "ASSISTANT",
                 content: answerText,

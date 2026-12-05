@@ -4,9 +4,14 @@ import { Prisma } from "@prisma/client";
 import { NextRequest, NextResponse } from "next/server";
 import { generateEmbedding, toVectorLiteral } from "@/lib/embeddings";
 import { checkRateLimit, RATE_LIMITS } from "@/lib/rate-limit";
+import {
+  isRecord,
+  normalizeTopK,
+  readJsonBody,
+  MAX_SEARCH_QUERY_LENGTH,
+} from "@/lib/security";
 
 const MIN_SCORE = 0.3;
-const DEFAULT_TOP_K = 10;
 
 export async function POST(request: NextRequest) {
   try {
@@ -23,16 +28,29 @@ export async function POST(request: NextRequest) {
     const limited = checkRateLimit(`semantic-search:${user.id}`, RATE_LIMITS.semanticSearch.limit, RATE_LIMITS.semanticSearch.windowMs);
     if (limited) return limited;
 
-    let body: { q?: string; topK?: number; documentId?: string; workspaceId?: string };
-    try {
-      body = await request.json();
-    } catch {
-      return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
+    const body = await readJsonBody(request);
+    if (!body.ok) {
+      return NextResponse.json({ error: body.error }, { status: body.status });
+    }
+    if (!isRecord(body.data)) {
+      return NextResponse.json({ error: "Invalid request body" }, { status: 400 });
     }
 
-    const { q, topK, documentId, workspaceId } = body;
-    if (!q || typeof q !== "string" || !q.trim()) {
+    const { q, topK, documentId, workspaceId } = body.data;
+    if (typeof q !== "string" || !q.trim()) {
       return NextResponse.json({ error: "Query required" }, { status: 400 });
+    }
+    if (q.trim().length > MAX_SEARCH_QUERY_LENGTH) {
+      return NextResponse.json(
+        { error: `Query must be ${MAX_SEARCH_QUERY_LENGTH} characters or fewer` },
+        { status: 400 },
+      );
+    }
+    if (documentId !== undefined && typeof documentId !== "string") {
+      return NextResponse.json({ error: "Invalid documentId" }, { status: 400 });
+    }
+    if (workspaceId !== undefined && typeof workspaceId !== "string") {
+      return NextResponse.json({ error: "Invalid workspaceId" }, { status: 400 });
     }
 
     const queryEmbedding = await generateEmbedding(q.trim());
@@ -40,7 +58,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Failed to generate query embedding. Check your GOOGLE_API_KEY." }, { status: 500 });
     }
 
-    const topKValue = typeof topK === "number" && topK > 0 ? Math.min(topK, 50) : DEFAULT_TOP_K;
+    const topKValue = normalizeTopK(topK);
     const queryVector = toVectorLiteral(queryEmbedding);
 
     const chunks = await prisma.$queryRaw<{

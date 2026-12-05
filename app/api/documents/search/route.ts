@@ -2,6 +2,14 @@ import { auth } from "@clerk/nextjs/server";
 import { prisma } from "@/lib/prisma";
 import { NextRequest, NextResponse } from "next/server";
 import { checkRateLimit, RATE_LIMITS } from "@/lib/rate-limit";
+import {
+  isRecord,
+  readJsonBody,
+  MAX_SEARCH_QUERY_LENGTH,
+} from "@/lib/security";
+
+const MAX_RESULTS = 50;
+const MAX_SNIPPET_LENGTH = 300;
 
 export async function POST(request: NextRequest) {
   const { userId } = await auth();
@@ -18,15 +26,28 @@ export async function POST(request: NextRequest) {
   if (limited) return limited;
 
   try {
-    const { q } = await request.json();
+    const body = await readJsonBody(request);
+    if (!body.ok) {
+      return NextResponse.json({ error: body.error }, { status: body.status });
+    }
+    if (!isRecord(body.data)) {
+      return NextResponse.json({ error: "Invalid request body" }, { status: 400 });
+    }
 
-    if (!q || typeof q !== "string" || q.trim().length === 0) {
+    const q = body.data.q;
+    if (typeof q !== "string" || q.trim().length === 0) {
       return NextResponse.json({ results: [] });
+    }
+    if (q.trim().length > MAX_SEARCH_QUERY_LENGTH) {
+      return NextResponse.json(
+        { error: `Query must be ${MAX_SEARCH_QUERY_LENGTH} characters or fewer` },
+        { status: 400 },
+      );
     }
 
     const query = q.trim();
 
-    const results = await prisma.document.findMany({
+    const documents = await prisma.document.findMany({
       where: {
         userId: user.id,
         OR: [
@@ -47,6 +68,7 @@ export async function POST(request: NextRequest) {
       orderBy: {
         createdAt: "desc",
       },
+      take: MAX_RESULTS,
       select: {
         id: true,
         title: true,
@@ -60,6 +82,14 @@ export async function POST(request: NextRequest) {
         workspaceId: true,
       },
     });
+
+    // The UI only renders a short snippet, so don't ship full document text.
+    const results = documents.map((document) => ({
+      ...document,
+      textContent: document.textContent
+        ? document.textContent.slice(0, MAX_SNIPPET_LENGTH)
+        : null,
+    }));
 
     return NextResponse.json({ results });
   } catch (error) {
