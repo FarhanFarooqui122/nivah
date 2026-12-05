@@ -1,5 +1,13 @@
 import { auth } from "@clerk/nextjs/server";
 import { prisma } from "@/lib/prisma";
+import {
+  boundedString,
+  isRecord,
+  readJsonBody,
+  safeInternalPath,
+  MAX_NOTIFICATION_MESSAGE_LENGTH,
+  MAX_NOTIFICATION_TITLE_LENGTH,
+} from "@/lib/security";
 import { NextRequest, NextResponse } from "next/server";
 
 export async function GET() {
@@ -29,16 +37,43 @@ export async function POST(request: NextRequest) {
   const user = await prisma.user.findUnique({ where: { clerkId: userId } });
   if (!user) return NextResponse.json({ error: "User not found" }, { status: 404 });
 
-  let body: { type?: unknown; title?: unknown; message?: unknown; link?: unknown };
-  try {
-    body = await request.json();
-  } catch {
-    return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
+  const body = await readJsonBody(request);
+  if (!body.ok) {
+    return NextResponse.json({ error: body.error }, { status: body.status });
+  }
+  if (!isRecord(body.data)) {
+    return NextResponse.json({ error: "Invalid request body" }, { status: 400 });
   }
 
-  const { type, title, message, link } = body;
-  if (typeof type !== "string" || !type.trim() || typeof title !== "string" || !title.trim()) {
-    return NextResponse.json({ error: "type and title are required" }, { status: 400 });
+  const type = boundedString(body.data.type, 50);
+  const title = boundedString(body.data.title, MAX_NOTIFICATION_TITLE_LENGTH);
+  if (!type || !title) {
+    return NextResponse.json(
+      { error: `type and title are required (title max ${MAX_NOTIFICATION_TITLE_LENGTH} characters)` },
+      { status: 400 },
+    );
+  }
+
+  let message: string | null = null;
+  if (body.data.message !== undefined && body.data.message !== null) {
+    if (
+      typeof body.data.message !== "string" ||
+      body.data.message.trim().length > MAX_NOTIFICATION_MESSAGE_LENGTH
+    ) {
+      return NextResponse.json(
+        { error: `Message must be ${MAX_NOTIFICATION_MESSAGE_LENGTH} characters or fewer` },
+        { status: 400 },
+      );
+    }
+    message = body.data.message.trim() || null;
+  }
+
+  let link: string | null = null;
+  if (body.data.link !== undefined && body.data.link !== null) {
+    link = safeInternalPath(body.data.link);
+    if (!link) {
+      return NextResponse.json({ error: "Link must be an internal path" }, { status: 400 });
+    }
   }
 
   const notification = await prisma.notification.create({
@@ -46,8 +81,8 @@ export async function POST(request: NextRequest) {
       userId: user.id,
       type,
       title,
-      message: typeof message === "string" ? message : null,
-      link: typeof link === "string" ? link : null,
+      message,
+      link,
     },
   });
 

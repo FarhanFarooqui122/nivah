@@ -1,5 +1,12 @@
 import { auth } from "@clerk/nextjs/server";
 import { prisma } from "@/lib/prisma";
+import {
+  boundedString,
+  isRecord,
+  readJsonBody,
+  MAX_WORKSPACE_DESCRIPTION_LENGTH,
+  MAX_WORKSPACE_NAME_LENGTH,
+} from "@/lib/security";
 import { NextRequest, NextResponse } from "next/server";
 
 export async function GET(
@@ -56,14 +63,50 @@ export async function PATCH(
     return NextResponse.json({ error: "Workspace not found" }, { status: 404 });
   }
 
-  const { name, description } = await request.json();
+  const body = await readJsonBody(request);
+  if (!body.ok) {
+    return NextResponse.json({ error: body.error }, { status: body.status });
+  }
+  if (!isRecord(body.data)) {
+    return NextResponse.json({ error: "Invalid request body" }, { status: 400 });
+  }
+
+  const data: { name?: string; description?: string | null } = {};
+
+  if (body.data.name !== undefined) {
+    const name = boundedString(body.data.name, MAX_WORKSPACE_NAME_LENGTH);
+    if (!name) {
+      return NextResponse.json(
+        { error: `Name is required (max ${MAX_WORKSPACE_NAME_LENGTH} characters)` },
+        { status: 400 },
+      );
+    }
+    data.name = name;
+  }
+
+  if (body.data.description !== undefined) {
+    if (body.data.description === null) {
+      data.description = null;
+    } else if (
+      typeof body.data.description !== "string" ||
+      body.data.description.trim().length > MAX_WORKSPACE_DESCRIPTION_LENGTH
+    ) {
+      return NextResponse.json(
+        { error: `Description must be ${MAX_WORKSPACE_DESCRIPTION_LENGTH} characters or fewer` },
+        { status: 400 },
+      );
+    } else {
+      data.description = body.data.description.trim() || null;
+    }
+  }
+
+  if (Object.keys(data).length === 0) {
+    return NextResponse.json({ error: "No valid fields provided" }, { status: 400 });
+  }
 
   const updated = await prisma.workspace.update({
     where: { id },
-    data: {
-      ...(name !== undefined ? { name: name.trim() } : {}),
-      ...(description !== undefined ? { description: description?.trim() || null } : {}),
-    },
+    data,
   });
 
   return NextResponse.json({ workspace: updated });
