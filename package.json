@@ -41,9 +41,12 @@
     "tailwindcss": "^4",
     "tsx": "^4.23.12",
     "typescript": "^5",
-    "vitest": "^3.2.7"
+    "vitest": "^4.1.12"
   },
   "allowScripts": {
     "canvas@2.11.2": true
+  },
+  "overrides": {
+    "effect": "3.22.1"
   }
 }
