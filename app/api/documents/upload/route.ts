@@ -5,7 +5,7 @@ import { extractText } from "@/lib/extract-text";
 import { chunkText } from "@/lib/chunker";
 import { generateEmbeddings, toVectorLiteral } from "@/lib/embeddings";
 import { createNotification } from "@/lib/notifications";
-import { MAX_FILE_SIZE, MAX_FILE_SIZE_MB } from "@/lib/upload-limits";
+import { MAX_FILE_SIZE, MAX_FILE_SIZE_MB, isAllowedUpload } from "@/lib/upload-limits";
 import { checkRateLimit, RATE_LIMITS } from "@/lib/rate-limit";
 import { PLANS } from "@/lib/plans";
 import {
@@ -73,6 +73,13 @@ export async function POST(request: NextRequest) {
     }
 
     const fileName = file.name.trim().slice(0, MAX_FILE_NAME_LENGTH) || "upload";
+
+    if (!isAllowedUpload(fileName, file.type)) {
+      return NextResponse.json(
+        { error: "Unsupported file type. Upload a PDF, DOCX, text or image file." },
+        { status: 400 },
+      );
+    }
 
     // Enforce the plan's total storage quota (Free 500 MB / Pro 50 GB).
     const plan = user.plan === "pro" ? PLANS.PRO : PLANS.FREE;
