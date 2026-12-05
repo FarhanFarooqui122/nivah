@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
-import { rateLimit } from "./rate-limit";
+import { checkRateLimit, rateLimit } from "./rate-limit";
 
 describe("rateLimit", () => {
   beforeEach(() => {
@@ -42,5 +42,34 @@ describe("rateLimit", () => {
     rateLimit("test:a", 1, 60_000);
     expect(rateLimit("test:a", 1, 60_000).allowed).toBe(false);
     expect(rateLimit("test:b", 1, 60_000).allowed).toBe(true);
+  });
+});
+
+describe("checkRateLimit", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-01-01T00:00:00Z"));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("returns null while requests are allowed", () => {
+    expect(checkRateLimit("test:check-allow", 1, 60_000)).toBeNull();
+  });
+
+  it("returns a 429 response with Retry-After when the limit is exceeded", async () => {
+    const key = "test:check-block";
+    rateLimit(key, 1, 60_000);
+
+    const response = checkRateLimit(key, 1, 60_000);
+
+    expect(response).not.toBeNull();
+    expect(response?.status).toBe(429);
+    expect(response?.headers.get("Retry-After")).toBe("60");
+
+    const body = await response?.json();
+    expect(body.error).toMatch(/Too many requests/);
   });
 });
