@@ -6,6 +6,9 @@ export default defineConfig({
     environment: "node",
     include: ["**/*.test.{ts,tsx}"],
     exclude: ["node_modules", ".next"],
+    env: {
+      GOOGLE_API_KEY: "test-key",
+    },
   },
   resolve: {
     alias: {
