@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { cn, formatBytes } from "./utils";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { cn, formatBytes, formatDate, formatRelativeTime } from "./utils";
 
 describe("cn", () => {
   it("joins class names", () => {
@@ -46,5 +46,33 @@ describe("formatBytes", () => {
 
   it("caps at the largest known unit", () => {
     expect(formatBytes(1024 ** 6)).toBe("1024 PB");
+  });
+});
+
+describe("formatDate", () => {
+  it("formats a Date in US English", () => {
+    expect(formatDate(new Date(2026, 11, 6))).toBe("Dec 6, 2026");
+  });
+
+  it("accepts an ISO-like string without a timezone", () => {
+    expect(formatDate("2026-01-01T12:00:00")).toBe("Jan 1, 2026");
+  });
+});
+
+describe("formatRelativeTime", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-06T12:00:00Z"));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("formats recent timestamps", () => {
+    expect(formatRelativeTime(new Date("2026-12-06T11:59:30Z"))).toBe("just now");
+    expect(formatRelativeTime(new Date("2026-12-06T11:30:00Z"))).toBe("30m ago");
+    expect(formatRelativeTime(new Date("2026-12-06T09:00:00Z"))).toBe("3h ago");
+    expect(formatRelativeTime(new Date("2026-12-03T12:00:00Z"))).toBe("3d ago");
   });
 });
