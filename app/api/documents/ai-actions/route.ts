@@ -2,6 +2,11 @@ import { auth } from "@clerk/nextjs/server";
 import { prisma } from "@/lib/prisma";
 import { ai } from "@/lib/embeddings";
 import { checkRateLimit, RATE_LIMITS } from "@/lib/rate-limit";
+import {
+  isRecord,
+  readJsonBody,
+  MAX_AI_ACTION_DOCUMENTS,
+} from "@/lib/security";
 import { NextRequest, NextResponse } from "next/server";
 
 const ACTION_PROMPTS: Record<string, string> = {
@@ -68,9 +73,17 @@ export async function POST(request: NextRequest) {
     const limited = checkRateLimit(`ai-actions:${user.id}`, RATE_LIMITS.aiActions.limit, RATE_LIMITS.aiActions.windowMs);
     if (limited) return limited;
 
-    const { action, documentIds } = await request.json();
+    const body = await readJsonBody(request);
+    if (!body.ok) {
+      return NextResponse.json({ error: body.error }, { status: body.status });
+    }
+    if (!isRecord(body.data)) {
+      return NextResponse.json({ error: "Invalid request body" }, { status: 400 });
+    }
 
-    if (!action || !ACTION_PROMPTS[action]) {
+    const { action, documentIds } = body.data;
+
+    if (typeof action !== "string" || !ACTION_PROMPTS[action]) {
       return NextResponse.json({ error: "Invalid action" }, { status: 400 });
     }
 
@@ -78,9 +91,23 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "No documents selected" }, { status: 400 });
     }
 
+    if (documentIds.length > MAX_AI_ACTION_DOCUMENTS) {
+      return NextResponse.json(
+        { error: `Too many documents (max ${MAX_AI_ACTION_DOCUMENTS})` },
+        { status: 400 },
+      );
+    }
+
+    const ids = documentIds.filter((id): id is string => typeof id === "string");
+    if (ids.length !== documentIds.length) {
+      return NextResponse.json({ error: "Invalid document ids" }, { status: 400 });
+    }
+
+    const uniqueIds = [...new Set(ids)];
+
     const documents = await prisma.document.findMany({
       where: {
-        id: { in: documentIds },
+        id: { in: uniqueIds },
         userId: user.id,
       },
       select: { id: true, title: true, textContent: true },
@@ -91,8 +118,8 @@ export async function POST(request: NextRequest) {
     }
 
     const docMap = new Map(documents.map((d) => [d.id, d]));
-    const ordered = documentIds
-      .map((id: string) => docMap.get(id))
+    const ordered = uniqueIds
+      .map((id) => docMap.get(id))
       .filter((d): d is NonNullable<typeof d> => d !== undefined);
 
     const contextParts = ordered.map((doc) => {

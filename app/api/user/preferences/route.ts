@@ -1,5 +1,6 @@
 import { auth } from "@clerk/nextjs/server";
 import { prisma } from "@/lib/prisma";
+import { isRecord, readJsonBody } from "@/lib/security";
 import { NextRequest, NextResponse } from "next/server";
 
 export async function PATCH(request: NextRequest) {
@@ -9,7 +10,15 @@ export async function PATCH(request: NextRequest) {
   const user = await prisma.user.findUnique({ where: { clerkId: userId } });
   if (!user) return NextResponse.json({ error: "User not found" }, { status: 404 });
 
-  const { emailNotifications, autoSyncAiMemory } = await request.json();
+  const body = await readJsonBody(request);
+  if (!body.ok) {
+    return NextResponse.json({ error: body.error }, { status: body.status });
+  }
+  if (!isRecord(body.data)) {
+    return NextResponse.json({ error: "Invalid request body" }, { status: 400 });
+  }
+
+  const { emailNotifications, autoSyncAiMemory } = body.data;
 
   const data: Record<string, boolean> = {};
   if (typeof emailNotifications === "boolean") data.emailNotifications = emailNotifications;

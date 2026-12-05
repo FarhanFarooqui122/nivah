@@ -2,6 +2,7 @@ import { auth } from "@clerk/nextjs/server";
 import { prisma } from "@/lib/prisma";
 import { NextResponse } from "next/server";
 import { checkRateLimit, RATE_LIMITS } from "@/lib/rate-limit";
+import { isRecord, readJsonBody } from "@/lib/security";
 
 const MAX_EXPORT_DOCUMENTS = 50;
 
@@ -19,19 +20,25 @@ export async function POST(request: Request) {
   const limited = checkRateLimit(`export:${user.id}`, RATE_LIMITS.export.limit, RATE_LIMITS.export.windowMs);
   if (limited) return limited;
 
-  let documentIds: string[];
-  try {
-    const body = await request.json();
-    documentIds = body.documentIds;
-  } catch {
+  const body = await readJsonBody(request);
+  if (!body.ok) {
+    return NextResponse.json({ error: body.error }, { status: body.status });
+  }
+  if (!isRecord(body.data)) {
     return NextResponse.json({ error: "Invalid request body" }, { status: 400 });
   }
 
+  const { documentIds } = body.data;
   if (!Array.isArray(documentIds) || documentIds.length === 0) {
     return NextResponse.json({ error: "No documents selected" }, { status: 400 });
   }
 
-  const uniqueIds = [...new Set(documentIds)];
+  const ids = documentIds.filter((id): id is string => typeof id === "string");
+  if (ids.length !== documentIds.length) {
+    return NextResponse.json({ error: "Invalid document ids" }, { status: 400 });
+  }
+
+  const uniqueIds = [...new Set(ids)];
 
   if (uniqueIds.length > MAX_EXPORT_DOCUMENTS) {
     return NextResponse.json(

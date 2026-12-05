@@ -4,6 +4,7 @@ import { Prisma } from "@prisma/client";
 import { ai } from "@/lib/embeddings";
 import { NextRequest, NextResponse } from "next/server";
 import { checkRateLimit, RATE_LIMITS } from "@/lib/rate-limit";
+import { isRecord, readJsonBody } from "@/lib/security";
 
 const STUDY_PROMPTS: Record<string, string> = {
   flashcards: `You are an AI study assistant. Create flashcards from the following document content. Each flashcard should have a question on one side and an answer on the other.
@@ -67,9 +68,17 @@ export async function POST(
     if (limited) return limited;
 
     const { id } = await params;
-    const { type } = await request.json();
 
-    if (!type || !STUDY_PROMPTS[type]) {
+    const body = await readJsonBody(request);
+    if (!body.ok) {
+      return NextResponse.json({ error: body.error }, { status: body.status });
+    }
+    if (!isRecord(body.data)) {
+      return NextResponse.json({ error: "Invalid request body" }, { status: 400 });
+    }
+
+    const type = body.data.type;
+    if (typeof type !== "string" || !STUDY_PROMPTS[type]) {
       return NextResponse.json({ error: "Invalid study type" }, { status: 400 });
     }
 
