@@ -74,7 +74,7 @@ Ask a question ──▶ Embed question ──▶ Cosine search (Postgres <=>) �
 
 Cuts happen at fixed offsets, so a chunk can begin or end mid-word — the 200-character overlap is what keeps
 a sentence from being lost across a boundary. Each chunk carries `chunkIndex` (sequential from 0) and
-`charCount`; empty text yields an empty array. Eight unit tests in `lib/chunker.test.ts` cover the size,
+`charCount`; empty text yields an empty array. Eleven unit tests in `lib/chunker.test.ts` cover the size,
 overlap and numbering.
 
 ### Upload pipeline
@@ -509,16 +509,21 @@ Open [http://localhost:3000](http://localhost:3000) in your browser.
 
 ### Tests
 
-Vitest runs two suites with `npm test`. `vitest.config.ts` uses the Node environment, an `@` alias and
+Vitest runs six suites with `npm test`. `vitest.config.ts` uses the Node environment, an `@` alias and
 `**/*.test.{ts,tsx}`:
 
 | Suite | Cases | What is asserted |
 | --- | --- | --- |
-| `lib/chunker.test.ts` | 8 | Max-size slicing, short text, empty text → `[]`, whitespace preserved, fixed-step slicing (1600 chars → a 1000-char and an 800-char chunk), sequential `chunkIndex`, text exactly `CHUNK_SIZE`, `charCount` |
-| `lib/rate-limit.test.ts` | 4 | Requests are allowed up to the limit and `remaining` decrements, the next request is blocked, the bucket resets after the window, separate keys are independent |
+| `lib/chunker.test.ts` | 11 | Max-size slicing, short text, empty text → `[]`, whitespace preserved, fixed-step slicing (1600 chars → a 1000-char and an 800-char chunk), sequential `chunkIndex`, text exactly `CHUNK_SIZE`, `charCount`, just-over-size text, overlap continuity, full input coverage |
+| `lib/rate-limit.test.ts` | 6 | Requests are allowed up to the limit and `remaining` decrements, the next request is blocked, the bucket resets after the window, separate keys are independent, `checkRateLimit` returns `null` when allowed and a 429 with `Retry-After` when blocked |
+| `lib/utils.test.ts` | 14 | `cn` merging, byte formatting across units and invalid sizes, `formatDate` output and invalid dates, relative time for minutes/hours/days and invalid timestamps |
+| `lib/plans.test.ts` | 4 | Free/Pro keys, storage labels match byte limits, Pro gives more storage and connections at a higher price, every tier has a name and a positive connection allowance |
+| `lib/upload-limits.test.ts` | 2 | The 10 MB cap and its megabyte label stay in sync |
+| `lib/embeddings.test.ts` | 10 | pgvector literal formatting, 3072 dimensions, empty and blank batches, wrong-length and non-finite vectors rejected, API errors return `null` |
 
-The rate-limit tests use Vitest fake timers (`vi.useFakeTimers`) to advance the 60 s window without
-sleeping.
+The rate-limit and relative-time tests use Vitest fake timers (`vi.useFakeTimers`) to advance time without
+sleeping. `vitest.config.ts` sets a dummy `GOOGLE_API_KEY` so importing the embedding client is
+deterministic.
 
 ### Database Setup
 
