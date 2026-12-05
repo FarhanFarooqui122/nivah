@@ -1,6 +1,12 @@
 import { auth } from "@clerk/nextjs/server";
 import { prisma } from "@/lib/prisma";
 import { deleteDocumentForUser } from "@/lib/delete-document";
+import {
+  boundedString,
+  isRecord,
+  readJsonBody,
+  MAX_TITLE_LENGTH,
+} from "@/lib/security";
 import { NextRequest, NextResponse } from "next/server";
 
 export async function PATCH(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -21,35 +27,46 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     return NextResponse.json({ error: "Document not found" }, { status: 404 });
   }
 
-  let body: { title?: unknown; workspaceId?: unknown };
-  try {
-    body = await request.json();
-  } catch {
-    return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
+  const body = await readJsonBody(request);
+  if (!body.ok) {
+    return NextResponse.json({ error: body.error }, { status: body.status });
   }
-  const { title, workspaceId } = body;
+  if (!isRecord(body.data)) {
+    return NextResponse.json({ error: "Invalid request body" }, { status: 400 });
+  }
 
+  const { title, workspaceId } = body.data;
   const data: Record<string, unknown> = {};
 
   if (title !== undefined) {
-    if (typeof title !== "string" || !title.trim()) {
-      return NextResponse.json({ error: "Title is required" }, { status: 400 });
+    const bounded = boundedString(title, MAX_TITLE_LENGTH);
+    if (!bounded) {
+      return NextResponse.json(
+        { error: `Title is required (max ${MAX_TITLE_LENGTH} characters)` },
+        { status: 400 },
+      );
     }
-    data.title = title.trim();
+    data.title = bounded;
   }
 
   if (workspaceId !== undefined) {
     if (workspaceId === null) {
       data.workspaceId = null;
+    } else if (typeof workspaceId !== "string" || !workspaceId.trim()) {
+      return NextResponse.json({ error: "Invalid workspaceId" }, { status: 400 });
     } else {
       const workspace = await prisma.workspace.findFirst({
-        where: { id: workspaceId, userId: user.id },
+        where: { id: workspaceId.trim(), userId: user.id },
       });
       if (!workspace) {
         return NextResponse.json({ error: "Workspace not found" }, { status: 404 });
       }
-      data.workspaceId = workspaceId;
+      data.workspaceId = workspaceId.trim();
     }
+  }
+
+  if (Object.keys(data).length === 0) {
+    return NextResponse.json({ error: "No valid fields provided" }, { status: 400 });
   }
 
   const updated = await prisma.document.update({

@@ -8,6 +8,11 @@ import { createNotification } from "@/lib/notifications";
 import { MAX_FILE_SIZE, MAX_FILE_SIZE_MB } from "@/lib/upload-limits";
 import { checkRateLimit, RATE_LIMITS } from "@/lib/rate-limit";
 import { PLANS } from "@/lib/plans";
+import {
+  boundedString,
+  MAX_FILE_NAME_LENGTH,
+  MAX_TITLE_LENGTH,
+} from "@/lib/security";
 
 export async function POST(request: NextRequest) {
   const { userId } = await auth();
@@ -25,12 +30,17 @@ export async function POST(request: NextRequest) {
 
   try {
     const formData = await request.formData();
-    const file = formData.get("file") as File | null;
-    const title = (formData.get("title") as string) || file?.name?.replace(/\.[^/.]+$/, "") || "Untitled";
-    const workspaceId = formData.get("workspaceId") as string | null;
+    const fileValue = formData.get("file");
+    const file = fileValue instanceof File ? fileValue : null;
+    const rawTitle = formData.get("title");
+    const rawWorkspaceId = formData.get("workspaceId");
 
     if (!file) {
       return NextResponse.json({ error: "No file provided" }, { status: 400 });
+    }
+
+    if (file.size === 0) {
+      return NextResponse.json({ error: "File is empty" }, { status: 400 });
     }
 
     if (file.size > MAX_FILE_SIZE) {
@@ -39,6 +49,30 @@ export async function POST(request: NextRequest) {
         { status: 400 },
       );
     }
+
+    let title: string;
+    if (rawTitle !== null) {
+      const bounded = boundedString(rawTitle, MAX_TITLE_LENGTH);
+      if (!bounded) {
+        return NextResponse.json(
+          { error: `Title must be ${MAX_TITLE_LENGTH} characters or fewer` },
+          { status: 400 },
+        );
+      }
+      title = bounded;
+    } else {
+      title = (file.name.replace(/\.[^/.]+$/, "") || "Untitled").slice(0, MAX_TITLE_LENGTH);
+    }
+
+    let workspaceId: string | null = null;
+    if (rawWorkspaceId !== null) {
+      if (typeof rawWorkspaceId !== "string" || !rawWorkspaceId.trim()) {
+        return NextResponse.json({ error: "Invalid workspaceId" }, { status: 400 });
+      }
+      workspaceId = rawWorkspaceId.trim();
+    }
+
+    const fileName = file.name.trim().slice(0, MAX_FILE_NAME_LENGTH) || "upload";
 
     // Enforce the plan's total storage quota (Free 500 MB / Pro 50 GB).
     const plan = user.plan === "pro" ? PLANS.PRO : PLANS.FREE;
@@ -66,12 +100,12 @@ export async function POST(request: NextRequest) {
     const bytes = await file.arrayBuffer();
     const buffer = Buffer.from(bytes);
 
-    const textContent = await extractText(buffer, file.type, file.name);
+    const textContent = await extractText(buffer, file.type, fileName);
 
     const document = await prisma.document.create({
       data: {
         title,
-        fileName: file.name,
+        fileName,
         fileType: file.type || "application/octet-stream",
         fileSize: file.size,
         fileUrl: "",
