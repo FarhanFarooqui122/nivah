@@ -33,4 +33,18 @@ describe("formatBytes", () => {
     expect(formatBytes(1536, 3)).toBe("1.5 KB");
     expect(formatBytes(1536, -1)).toBe("2 KB");
   });
+
+  it("falls back to zero for invalid sizes", () => {
+    expect(formatBytes(-1)).toBe("0 Bytes");
+    expect(formatBytes(Number.NaN)).toBe("0 Bytes");
+    expect(formatBytes(Number.POSITIVE_INFINITY)).toBe("0 Bytes");
+  });
+
+  it("formats sub-byte values", () => {
+    expect(formatBytes(0.5)).toBe("0.5 Bytes");
+  });
+
+  it("caps at the largest known unit", () => {
+    expect(formatBytes(1024 ** 6)).toBe("1024 PB");
+  });
 });
