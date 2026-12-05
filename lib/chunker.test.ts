@@ -54,4 +54,30 @@ describe("chunkText", () => {
     const chunks = chunkText(text);
     expect(chunks[0].charCount).toBe(11);
   });
+
+  it("handles text just over the chunk size", () => {
+    const text = "a".repeat(1001);
+    const chunks = chunkText(text);
+    expect(chunks.length).toBe(2);
+    expect(chunks[0].content.length).toBe(1000);
+    expect(chunks[1].content.length).toBe(201);
+  });
+
+  it("starts each chunk with the previous chunk's tail", () => {
+    const text = "0123456789".repeat(500);
+    const chunks = chunkText(text);
+
+    for (let i = 1; i < chunks.length; i++) {
+      expect(chunks[i].content.slice(0, 200)).toBe(chunks[i - 1].content.slice(-200));
+    }
+  });
+
+  it("reaches the end of the input", () => {
+    const text = "x".repeat(4500);
+    const chunks = chunkText(text);
+    expect(chunks[chunks.length - 1].content.endsWith("x")).toBe(true);
+    expect(chunks.reduce((total, chunk) => total + chunk.charCount, 0)).toBeGreaterThanOrEqual(
+      text.length
+    );
+  });
 });
