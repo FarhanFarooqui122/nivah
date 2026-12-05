@@ -23,6 +23,7 @@
 - [Plans & Quotas](#plans--quotas)
 - [Tech Stack](#tech-stack)
 - [API Routes](#api-routes)
+- [Security](#security)
 - [Getting Started](#getting-started)
 - [Project Structure](#project-structure)
 - [Database Schema](#database-schema)
@@ -103,6 +104,9 @@ behind.
 | --- | --- |
 | `MAX_FILE_SIZE` | `10 * 1024 * 1024` bytes (10 MiB) |
 | `MAX_FILE_SIZE_MB` | `10` — derived and used in user-facing messages |
+
+`isAllowedUpload()` in the same module allowlists PDF, DOCX, TXT/MD, PNG/JPEG/WebP; executables,
+HTML, and archives are rejected before extraction.
 
 The limit is enforced twice: `app/dashboard/upload/page.tsx` filters oversized files before they are
 sent and shows *“is too large (max 10MB)”*, and `POST /api/documents/upload` re-checks it server-side,
@@ -453,10 +457,113 @@ call through the request signal, so no orphaned generation keeps running.
 
 ---
 
+## Security
+
+Nivah uses layered defenses, but no web application is unhackable. The goal is to block common
+attack paths and limit the impact of a mistake. These controls do not replace HTTPS, monitoring,
+backups, or keeping dependencies patched.
+
+### Authentication and authorization
+
+- Clerk handles sign-in; `proxy.ts` runs Clerk middleware for pages and API routes.
+- Every API route calls `auth()` and resolves the Clerk id to the local `prisma.User`.
+- Document, workspace, chat, notification, and study queries are scoped to the caller's `userId`;
+  ids belonging to another user return **404** instead of leaking existence.
+- `app/dashboard/layout.tsx` redirects unauthenticated visitors to `/sign-in`.
+
+### Response headers
+
+`next.config.ts` sets hardened headers on every response:
+
+| Header | Value | Purpose |
+| --- | --- | --- |
+| `X-Content-Type-Options` | `nosniff` | Stops MIME sniffing of downloads and API responses |
+| `X-Frame-Options` | `DENY` | Blocks clickjacking in older browsers |
+| `Content-Security-Policy` | `frame-ancestors 'none'; object-src 'none'; base-uri 'self'` | Blocks framing, plugins, and base-tag hijacking without breaking Next.js or Clerk scripts |
+| `Referrer-Policy` | `strict-origin-when-cross-origin` | Avoids leaking full URLs to other origins |
+| `Permissions-Policy` | `camera=(), microphone=(), geolocation=(), payment=(), usb=()` | Disables browser features the app does not need |
+| `Cross-Origin-Resource-Policy` | `same-origin` | Prevents other sites from embedding app resources |
+| `X-DNS-Prefetch-Control` | `off` | Avoids leaking visited hosts through DNS prefetch |
+| `X-Permitted-Cross-Domain-Policies` | `none` | Blocks legacy cross-domain policy files |
+| `Strict-Transport-Security` | `max-age=63072000; includeSubDomains; preload` | Forces HTTPS; production only, so localhost is unaffected |
+
+`poweredByHeader: false` removes the `X-Powered-By: Next.js` fingerprint.
+
+### Cross-site request blocking
+
+`proxy.ts` rejects `POST`, `PUT`, `PATCH`, and `DELETE` requests when either:
+
+- the browser sends `Sec-Fetch-Site: cross-site`, or
+- the `Origin` header does not match the request host.
+
+Rejections return **403** with `{ error: "Cross-site request blocked" }`. Requests without either
+header (for example server-to-server calls) are still allowed, so integrations and health checks
+keep working.
+
+### Input validation and request limits
+
+`lib/security.ts` is the shared validation layer:
+
+- JSON bodies are capped at **1 MiB**; oversized payloads return **413**, malformed JSON returns **400**.
+- Titles, workspace names/descriptions, notification fields, questions, and search queries have
+  explicit length caps.
+- `documentIds` in AI actions and exports must be strings and are capped at **50**.
+- `topK` is normalized to a positive integer and capped at **50**.
+- Notification links must be internal paths (`/...`); `javascript:`, protocol-relative, and external
+  URLs are rejected.
+- Keyword search returns at most **50** results with **300-character** snippets instead of full
+  document text.
+- Uploads reject empty files and cap title/filename lengths.
+
+### Upload protections
+
+- **10 MiB** per-file ceiling, enforced in the UI and again on the server.
+- Allowlisted extensions and MIME types: PDF, DOCX, TXT/MD, PNG/JPEG/WebP. Executables, HTML, and
+  archives are rejected.
+- Files are stored in Postgres and downloaded with `Content-Disposition: attachment`, a sanitized
+  filename, and `X-Content-Type-Options: nosniff`.
+
+### Rate limiting
+
+AI, upload, search, export, and study endpoints use the per-user fixed-window limiter in
+`lib/rate-limit.ts`. Buckets are in memory, so they are best-effort traffic shaping rather than a
+security boundary: counters reset on cold starts and are not shared between serverless instances.
+Rejections return **429** with `Retry-After`.
+
+### Dependency hygiene
+
+- `npm audit --omit=dev` reports **0 vulnerabilities** as of this change.
+- Next.js is pinned to **16.5.0** and Vitest to **4.1.12**.
+- `overrides.effect` pins a patched transitive Prisma dependency (`effect@3.22.1`).
+- Re-run `npm audit --omit=dev` after dependency changes and before releases.
+
+### Secrets and operations
+
+- `.env*` is gitignored; server-only keys such as `GOOGLE_API_KEY` and `CLERK_SECRET_KEY` are never
+  exposed with a `NEXT_PUBLIC_` prefix.
+- Use HTTPS/HSTS in production, rotate Clerk and Gemini keys if they may have leaked, and review
+  Vercel logs and Clerk alerts.
+- For multi-instance deployments, replace the in-memory limiter with a shared store (for example
+  Redis or Upstash).
+- A stricter nonce-based CSP is a good next step once the Next.js and Clerk inline-script
+  requirements are mapped; the current CSP only hardens framing, plugins, and base URLs.
+
+### Verifying security changes
+
+```bash
+npm run lint
+npx tsc --noEmit
+npm test
+npm run build
+npm audit --omit=dev
+```
+
+---
+
 ## Getting Started
 
 ### Prerequisites
-- **Node.js 20.9+** — Next.js 16.2 declares `"node": ">=20.9.0"` in its `engines`
+- **Node.js 20.9+** — Next.js 16.5 declares `"node": ">=20.9.0"` in its `engines`
 - PostgreSQL database with the `vector` extension (Neon recommended)
 - Clerk account
 - Google Gemini API key
@@ -509,8 +616,8 @@ Open [http://localhost:3000](http://localhost:3000) in your browser.
 
 ### Tests
 
-Vitest runs six suites with `npm test`. `vitest.config.ts` uses the Node environment, an `@` alias and
-`**/*.test.{ts,tsx}`:
+Vitest runs seven suites (63 tests) with `npm test`. `vitest.config.ts` uses the Node environment, an
+`@` alias and `**/*.test.{ts,tsx}`:
 
 | Suite | Cases | What is asserted |
 | --- | --- | --- |
@@ -518,7 +625,8 @@ Vitest runs six suites with `npm test`. `vitest.config.ts` uses the Node environ
 | `lib/rate-limit.test.ts` | 6 | Requests are allowed up to the limit and `remaining` decrements, the next request is blocked, the bucket resets after the window, separate keys are independent, `checkRateLimit` returns `null` when allowed and a 429 with `Retry-After` when blocked |
 | `lib/utils.test.ts` | 14 | `cn` merging, byte formatting across units and invalid sizes, `formatDate` output and invalid dates, relative time for minutes/hours/days and invalid timestamps |
 | `lib/plans.test.ts` | 4 | Free/Pro keys, storage labels match byte limits, Pro gives more storage and connections at a higher price, every tier has a name and a positive connection allowance |
-| `lib/upload-limits.test.ts` | 2 | The 10 MB cap and its megabyte label stay in sync |
+| `lib/upload-limits.test.ts` | 5 | The 10 MB cap and its megabyte label stay in sync; supported extensions and MIME types are accepted; executables, HTML, and archives are rejected |
+| `lib/security.test.ts` | 13 | JSON body parsing and the 1 MiB limit, malformed JSON and invalid `Content-Length` rejection, plain-object checks, bounded strings, internal-only links, and `topK` normalization |
 | `lib/embeddings.test.ts` | 10 | pgvector literal formatting, 3072 dimensions, empty and blank batches, wrong-length and non-finite vectors rejected, API errors return `null` |
 
 The rate-limit and relative-time tests use Vitest fake timers (`vi.useFakeTimers`) to advance time without
@@ -602,7 +710,8 @@ nivah/
 │   ├── rate-limit.ts           # In-memory fixed-window limiter
 │   ├── theme-context.tsx       # Dark/light theme context
 │   ├── sidebar-context.tsx     # Sidebar state management
-│   ├── upload-limits.ts        # 10 MB per-file ceiling
+│   ├── security.ts             # JSON body limits + input validation
+│   ├── upload-limits.ts        # 10 MB cap + upload type allowlist
 │   └── use-scroll-reveal.ts    # IntersectionObserver reveal hook
 ├── prisma/
 │   ├── schema.prisma           # Database schema
@@ -610,8 +719,8 @@ nivah/
 │   ├── seed.ts                 # Demo data for `npm run seed`
 │   └── add-index-embedding.sql # Partial index on embeddings
 ├── public/                     # Static assets
-├── next.config.ts              # serverExternalPackages for PDF/OCR
-├── proxy.ts                    # Clerk middleware
+├── next.config.ts              # security headers + serverExternalPackages for PDF/OCR
+├── proxy.ts                    # Clerk middleware + cross-site mutation guard
 ├── vitest.config.ts            # Vitest config
 └── package.json
 ```
