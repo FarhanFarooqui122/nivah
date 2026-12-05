@@ -50,6 +50,11 @@ export async function generateEmbedding(text: string): Promise<number[] | null> 
       return null;
     }
 
+    if (values.some((value) => !Number.isFinite(value))) {
+      console.error("[Embedding] Vector contains a non-finite value");
+      return null;
+    }
+
     return values;
   } catch (error) {
     console.error("[Embedding] Failed:", error instanceof Error ? error.message : error);
