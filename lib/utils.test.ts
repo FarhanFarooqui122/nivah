@@ -57,6 +57,10 @@ describe("formatDate", () => {
   it("accepts an ISO-like string without a timezone", () => {
     expect(formatDate("2026-01-01T12:00:00")).toBe("Jan 1, 2026");
   });
+
+  it("returns a placeholder for an invalid date", () => {
+    expect(formatDate("not-a-date")).toBe("—");
+  });
 });
 
 describe("formatRelativeTime", () => {
@@ -74,5 +78,9 @@ describe("formatRelativeTime", () => {
     expect(formatRelativeTime(new Date("2026-12-06T11:30:00Z"))).toBe("30m ago");
     expect(formatRelativeTime(new Date("2026-12-06T09:00:00Z"))).toBe("3h ago");
     expect(formatRelativeTime(new Date("2026-12-03T12:00:00Z"))).toBe("3d ago");
+  });
+
+  it("returns a placeholder for an invalid timestamp", () => {
+    expect(formatRelativeTime("not-a-date")).toBe("—");
   });
 });

@@ -21,7 +21,10 @@ export function formatBytes(bytes: number, decimals = 2): string {
 }
 
 export function formatDate(date: Date | string): string {
-  return new Date(date).toLocaleDateString("en-US", {
+  const parsed = new Date(date);
+  if (Number.isNaN(parsed.getTime())) return "—";
+
+  return parsed.toLocaleDateString("en-US", {
     month: "short",
     day: "numeric",
     year: "numeric",
@@ -29,8 +32,10 @@ export function formatDate(date: Date | string): string {
 }
 
 export function formatRelativeTime(date: Date | string): string {
-  const now = new Date();
   const then = new Date(date);
+  if (Number.isNaN(then.getTime())) return "—";
+
+  const now = new Date();
   const diff = now.getTime() - then.getTime();
 
   const seconds = Math.floor(diff / 1000);
