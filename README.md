@@ -471,6 +471,23 @@ backups, or keeping dependencies patched.
   ids belonging to another user return **404** instead of leaking existence.
 - `app/dashboard/layout.tsx` redirects unauthenticated visitors to `/sign-in`.
 
+### Bot protection
+
+Clerk's **Challenge suspicious sign-ups** is the bot-protection layer for authentication. It is
+configured per Clerk instance in the dashboard, not in this repository:
+
+1. Open the Clerk Dashboard → **Protect** → **Protections**.
+2. Confirm **Challenge suspicious sign-ups** is **Enabled**. New Clerk applications default to enabled.
+3. Test sign-up in development without a Testing Token, then repeat the setting in production.
+
+The prebuilt `<SignIn>` and `<SignUp>` components used by `app/sign-in` and `app/sign-up` render
+Clerk's challenge automatically. Clerk runs Cloudflare Turnstile, and the current CSP does not restrict
+scripts or frames, so it does not block the challenge. If a stricter CSP is added later, allow
+`https://challenges.cloudflare.com` and Clerk's challenge domains.
+
+Clerk's challenge applies to **sign-ups**, not sign-ins. API routes still rely on Clerk auth, rate
+limiting, and input validation; add an edge WAF or Vercel BotID if you also need API-level bot filtering.
+
 ### Response headers
 
 `next.config.ts` sets hardened headers on every response:
