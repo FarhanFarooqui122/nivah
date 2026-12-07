@@ -2,6 +2,7 @@
 
 import { cn, formatBytes } from "@/lib/utils";
 import type { ReactNode } from "react";
+import Link from "next/link";
 import { motion } from "framer-motion";
 
 interface StatCardProps {
@@ -60,9 +61,9 @@ export function StatCard({ title, value, icon, trend, color, href, index = 0 }: 
 
   if (href) {
     return (
-      <a href={href} className="block h-full group">
+      <Link href={href} className="block h-full group">
         {cardContent}
-      </a>
+      </Link>
     );
   }
 
