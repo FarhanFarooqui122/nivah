@@ -105,6 +105,8 @@ export function Header() {
             <input
               ref={searchInputRef}
               type="search"
+              aria-label="Search pages"
+              aria-controls="header-search-results"
               placeholder="Search Nivah... (⌘K)"
               className="w-full h-10 pl-10 pr-4 bg-zinc-950 border-2 border-[var(--color-border)] text-sm font-medium text-white placeholder-zinc-500 focus:border-purple-500 focus:outline-none focus:shadow-[3px_3px_0_0_var(--color-primary-vivid)] transition-all"
               value={searchQuery}
@@ -121,6 +123,7 @@ export function Header() {
             <AnimatePresence>
               {searchOpen && (
                 <motion.div
+                  id="header-search-results"
                   initial={{ opacity: 0, y: -8, scale: 0.98 }}
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   exit={{ opacity: 0, y: -8, scale: 0.98 }}
@@ -134,6 +137,7 @@ export function Header() {
                         <Link
                         key={page.name}
                         href={page.href}
+                        onClick={() => setSearchOpen(false)}
                         className={cn(
                           "flex items-center gap-3 px-4 py-3 border-b-2 border-zinc-800 last:border-b-0 hover:bg-zinc-800 transition-colors",
                           pathname === page.href && "bg-purple-500/10 text-purple-600 dark:text-purple-400"
