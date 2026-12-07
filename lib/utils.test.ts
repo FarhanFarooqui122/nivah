@@ -80,6 +80,15 @@ describe("formatRelativeTime", () => {
     expect(formatRelativeTime(new Date("2026-12-03T12:00:00Z"))).toBe("3d ago");
   });
 
+  it("accepts an explicit reference time", () => {
+    expect(
+      formatRelativeTime(
+        "2026-12-06T11:30:00Z",
+        new Date("2026-12-06T12:00:00Z")
+      )
+    ).toBe("30m ago");
+  });
+
   it("returns a placeholder for an invalid timestamp", () => {
     expect(formatRelativeTime("not-a-date")).toBe("—");
   });

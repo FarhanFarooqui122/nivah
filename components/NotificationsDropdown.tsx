@@ -3,6 +3,7 @@
 import { useState, useCallback, useMemo, useEffect, useRef } from "react";
 import Link from "next/link";
 import { Bell, Check, X, Loader2 } from "lucide-react";
+import { formatRelativeTime } from "@/lib/utils";
 
 interface Notification {
   id: string;
@@ -104,20 +105,7 @@ export function NotificationsDropdown() {
   const timeStrings = useMemo(() => {
     const map: Record<string, string> = {};
     for (const n of notifications) {
-      const diff = now - new Date(n.createdAt).getTime();
-      const mins = Math.floor(diff / 60000);
-      let label: string;
-      if (mins < 1) label = "just now";
-      else if (mins < 60) label = `${mins}m ago`;
-      else {
-        const hours = Math.floor(mins / 60);
-        if (hours < 24) label = `${hours}h ago`;
-        else {
-          const days = Math.floor(hours / 24);
-          label = `${days}d ago`;
-        }
-      }
-      map[n.id] = label;
+      map[n.id] = formatRelativeTime(n.createdAt, now);
     }
     return map;
   }, [notifications, now]);

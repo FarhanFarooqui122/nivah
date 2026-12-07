@@ -31,12 +31,15 @@ export function formatDate(date: Date | string): string {
   });
 }
 
-export function formatRelativeTime(date: Date | string): string {
+export function formatRelativeTime(
+  date: Date | string,
+  now: Date | number = new Date()
+): string {
   const then = new Date(date);
   if (Number.isNaN(then.getTime())) return "—";
 
-  const now = new Date();
-  const diff = now.getTime() - then.getTime();
+  const current = new Date(now);
+  const diff = current.getTime() - then.getTime();
 
   const seconds = Math.floor(diff / 1000);
   const minutes = Math.floor(seconds / 60);
