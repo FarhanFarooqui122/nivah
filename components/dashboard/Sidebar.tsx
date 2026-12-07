@@ -53,14 +53,18 @@ export function Sidebar() {
   const [recentChats, setRecentChats] = useState<{ id: string; title: string }[]>([]);
 
   useEffect(() => {
-    fetch("/api/workspaces")
+    const controller = new AbortController();
+
+    fetch("/api/workspaces", { signal: controller.signal })
       .then((res) => res.json())
       .then((data) => setWorkspaceList(data.workspaces || []))
       .catch(() => {});
-    fetch("/api/chat/sessions")
+    fetch("/api/chat/sessions", { signal: controller.signal })
       .then((res) => res.json())
       .then((data) => setRecentChats((data.sessions || []).slice(0, 5)))
       .catch(() => {});
+
+    return () => controller.abort();
   }, []);
 
   // The mobile drawer always renders expanded — a collapsed desktop sidebar
