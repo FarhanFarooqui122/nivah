@@ -54,13 +54,13 @@ export default async function DashboardPage() {
   const email = clerkUser?.emailAddresses[0]?.emailAddress;
   if (!email) return <div>No email found</div>;
 
-  let user = await prisma.user.findUnique({ where: { clerkId: userId } });
-
-  if (!user) {
-    user = await prisma.user.create({
-      data: { clerkId: userId, email },
-    });
-  }
+  // Upsert keeps first-load bootstrap atomic: two concurrent dashboard
+  // requests can no longer race into the unique clerkId constraint.
+  const user = await prisma.user.upsert({
+    where: { clerkId: userId },
+    update: {},
+    create: { clerkId: userId, email },
+  });
 
   const whereUser = { userId: user.id };
 
