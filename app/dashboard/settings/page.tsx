@@ -109,8 +109,13 @@ export default async function SettingsPage() {
             <span className="text-white font-medium">{plan.maxAiConnections} max</span>
           </div>
           {plan === PLANS.FREE && (
-            <button className="mt-4 w-full bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-700 hover:to-emerald-700 text-on-brand font-medium py-2.5 rounded-xl transition-all">
-              Upgrade to {PLANS.PRO.name} — ${PLANS.PRO.price}/mo
+            <button
+              type="button"
+              disabled
+              title="Coming soon"
+              className="mt-4 w-full cursor-not-allowed rounded-xl bg-gradient-to-r from-green-600 to-emerald-600 py-2.5 font-medium text-on-brand opacity-60"
+            >
+              Upgrade to {PLANS.PRO.name} — coming soon
             </button>
           )}
         </div>
