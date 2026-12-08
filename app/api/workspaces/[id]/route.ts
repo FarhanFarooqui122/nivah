@@ -55,14 +55,6 @@ export async function PATCH(
 
   const { id } = await params;
 
-  const workspace = await prisma.workspace.findFirst({
-    where: { id, userId: user.id },
-  });
-
-  if (!workspace) {
-    return NextResponse.json({ error: "Workspace not found" }, { status: 404 });
-  }
-
   const body = await readJsonBody(request);
   if (!body.ok) {
     return NextResponse.json({ error: body.error }, { status: body.status });
@@ -104,10 +96,16 @@ export async function PATCH(
     return NextResponse.json({ error: "No valid fields provided" }, { status: 400 });
   }
 
-  const updated = await prisma.workspace.update({
-    where: { id },
+  const result = await prisma.workspace.updateMany({
+    where: { id, userId: user.id },
     data,
   });
+
+  if (result.count === 0) {
+    return NextResponse.json({ error: "Workspace not found" }, { status: 404 });
+  }
+
+  const updated = await prisma.workspace.findUnique({ where: { id } });
 
   return NextResponse.json({ workspace: updated });
 }
@@ -128,15 +126,13 @@ export async function DELETE(
 
   const { id } = await params;
 
-  const workspace = await prisma.workspace.findFirst({
+  const result = await prisma.workspace.deleteMany({
     where: { id, userId: user.id },
   });
 
-  if (!workspace) {
+  if (result.count === 0) {
     return NextResponse.json({ error: "Workspace not found" }, { status: 404 });
   }
-
-  await prisma.workspace.delete({ where: { id } });
 
   return NextResponse.json({ success: true });
 }
