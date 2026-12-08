@@ -67,6 +67,16 @@ export function Sidebar() {
     return () => controller.abort();
   }, []);
 
+  useEffect(() => {
+    if (!mobileOpen) return;
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") closeMobile();
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [mobileOpen, closeMobile]);
+
   // The mobile drawer always renders expanded — a collapsed desktop sidebar
   // must not leak icon-only content into the drawer.
   const expanded = !collapsed || mobileOpen;
@@ -366,6 +376,9 @@ export function Sidebar() {
             onClick={closeMobile}
           />
           <motion.aside
+            role="dialog"
+            aria-modal="true"
+            aria-label="Navigation menu"
             initial={{ x: -280 }}
             animate={{ x: 0 }}
             exit={{ x: -280 }}
