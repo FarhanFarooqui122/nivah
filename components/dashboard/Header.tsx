@@ -16,6 +16,7 @@ export function Header() {
   const [searchQuery, setSearchQuery] = useState("");
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const blurTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const userMenuRef = useRef<HTMLDivElement>(null);
   const { user, isLoaded } = useUser();
   const { toggleMobile } = useSidebar();
@@ -43,6 +44,17 @@ export function Header() {
     document.addEventListener("keydown", handler);
     return () => document.removeEventListener("keydown", handler);
   }, []);
+
+  useEffect(() => {
+    return () => {
+      if (blurTimeoutRef.current) clearTimeout(blurTimeoutRef.current);
+    };
+  }, []);
+
+  const closeSearchSoon = () => {
+    if (blurTimeoutRef.current) clearTimeout(blurTimeoutRef.current);
+    blurTimeoutRef.current = setTimeout(() => setSearchOpen(false), 200);
+  };
 
   // Close the user menu on outside click or Escape.
   useEffect(() => {
@@ -112,7 +124,7 @@ export function Header() {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               onFocus={() => setSearchOpen(true)}
-              onBlur={() => setTimeout(() => setSearchOpen(false), 200)}
+              onBlur={closeSearchSoon}
               onKeyDown={(e) => {
                 if (e.key === "Escape") {
                   setSearchOpen(false);
