@@ -12,13 +12,19 @@ export default async function SettingsPage() {
   if (!userId) redirect("/sign-in");
 
   const clerkUser = await currentUser();
-  const user = await prisma.user.findUnique({ where: { clerkId: userId } });
-  const email = clerkUser?.emailAddresses[0]?.emailAddress || user?.email || "";
+  const email = clerkUser?.emailAddresses[0]?.emailAddress;
+  if (!email) redirect("/sign-in");
 
-  const plan = user?.plan === "pro" ? PLANS.PRO : PLANS.FREE;
+  const user = await prisma.user.upsert({
+    where: { clerkId: userId },
+    update: {},
+    create: { clerkId: userId, email },
+  });
+
+  const plan = user.plan === "pro" ? PLANS.PRO : PLANS.FREE;
   const storage = await prisma.document.aggregate({
     _sum: { fileSize: true },
-    where: { userId: user?.id ?? "" },
+    where: { userId: user.id },
   });
   const usedBytes = storage._sum.fileSize ?? 0;
   const usedPercent = Math.min(100, Math.round((usedBytes / plan.storageLimit) * 100));
