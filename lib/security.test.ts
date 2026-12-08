@@ -63,6 +63,21 @@ describe("readJsonBody", () => {
       error: "Invalid Content-Length",
     });
   });
+
+  it("measures the in-memory body in UTF-8 bytes", async () => {
+    const oversizedButShort = `"${"é".repeat(MAX_JSON_BODY_BYTES / 2 + 1)}"`;
+    const request = {
+      headers: new Headers(),
+      text: async () => oversizedButShort,
+    } as Request;
+
+    expect(oversizedButShort.length).toBeLessThan(MAX_JSON_BODY_BYTES);
+    await expect(readJsonBody(request)).resolves.toEqual({
+      ok: false,
+      status: 413,
+      error: "Request body too large",
+    });
+  });
 });
 
 describe("isRecord", () => {

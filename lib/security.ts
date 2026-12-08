@@ -33,7 +33,7 @@ export async function readJsonBody(request: Request): Promise<JsonBodyResult> {
     return { ok: false, status: 400, error: "Invalid request body" };
   }
 
-  if (text.length > MAX_JSON_BODY_BYTES) {
+  if (new TextEncoder().encode(text).length > MAX_JSON_BODY_BYTES) {
     return { ok: false, status: 413, error: "Request body too large" };
   }
 
