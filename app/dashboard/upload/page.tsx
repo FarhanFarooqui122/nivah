@@ -65,15 +65,19 @@ export default function UploadPage() {
   }, []);
 
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files) {
-      setUploadError(null);
-      const selected = Array.from(e.target.files!);
-      const { accepted, rejected } = splitBySize(selected);
-      if (rejected.length > 0) {
-        setUploadError(rejected.map((f) => `"${f.name}" is too large (max ${MAX_FILE_SIZE_MB}MB)`).join(" "));
-      }
-      if (accepted.length > 0) setFiles((prev) => [...prev, ...accepted]);
+    const input = e.currentTarget;
+    const selected = Array.from(input.files ?? []);
+    if (selected.length === 0) return;
+
+    setUploadError(null);
+    const { accepted, rejected } = splitBySize(selected);
+    if (rejected.length > 0) {
+      setUploadError(rejected.map((f) => `"${f.name}" is too large (max ${MAX_FILE_SIZE_MB}MB)`).join(" "));
     }
+    if (accepted.length > 0) setFiles((prev) => [...prev, ...accepted]);
+
+    // Clear the native value so the same file can be selected again.
+    input.value = "";
   };
 
   const removeFile = (index: number) => {
@@ -152,7 +156,14 @@ export default function UploadPage() {
           dragging ? "border-purple-500 bg-purple-500/10 shadow-[6px_6px_0_0_var(--color-primary-vivid)]" : "border-[var(--color-border)] bg-zinc-900/40 hover:bg-zinc-900/70"
         )}
       >
-        <input type="file" multiple accept={ACCEPTED_STRINGS} onChange={handleFileSelect} className="absolute inset-0 h-full w-full cursor-pointer opacity-0" />
+        <input
+          type="file"
+          multiple
+          accept={ACCEPTED_STRINGS}
+          onChange={handleFileSelect}
+          aria-label="Choose files to upload"
+          className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+        />
         <div className="pointer-events-none">
           <div className="mb-5 flex justify-center">
             <div className={cn("flex h-14 w-14 items-center justify-center border-2 border-[var(--color-border)] transition-colors", dragging ? "bg-purple-500 text-white" : "bg-zinc-950 text-purple-400")}>
