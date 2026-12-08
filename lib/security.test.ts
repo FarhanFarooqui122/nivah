@@ -115,6 +115,7 @@ describe("safeInternalPath", () => {
     expect(safeInternalPath("//evil.example")).toBeNull();
     expect(safeInternalPath("javascript:alert(1)")).toBeNull();
     expect(safeInternalPath("/dashboard\nSet-Cookie: x")).toBeNull();
+    expect(safeInternalPath("/dashboard\\..\\evil.example")).toBeNull();
   });
 });
 

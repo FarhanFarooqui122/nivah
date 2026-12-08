@@ -66,6 +66,7 @@ export function safeInternalPath(
   const path = value.trim();
   if (!path || path.length > maxLength) return null;
   if (!path.startsWith("/") || path.startsWith("//")) return null;
+  if (path.includes("\\")) return null;
   if (/[\u0000-\u001f\u007f]/.test(path)) return null;
 
   return path;
