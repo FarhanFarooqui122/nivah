@@ -16,6 +16,7 @@ export function Header() {
   const [searchQuery, setSearchQuery] = useState("");
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const searchRef = useRef<HTMLDivElement>(null);
   const blurTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const userMenuRef = useRef<HTMLDivElement>(null);
   const { user, isLoaded } = useUser();
@@ -55,6 +56,18 @@ export function Header() {
     if (blurTimeoutRef.current) clearTimeout(blurTimeoutRef.current);
     blurTimeoutRef.current = setTimeout(() => setSearchOpen(false), 200);
   };
+
+  useEffect(() => {
+    if (!searchOpen) return;
+
+    const onPointerDown = (e: PointerEvent) => {
+      if (searchRef.current && !searchRef.current.contains(e.target as Node)) {
+        setSearchOpen(false);
+      }
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => document.removeEventListener("pointerdown", onPointerDown);
+  }, [searchOpen]);
 
   // Close the user menu on outside click or Escape.
   useEffect(() => {
@@ -112,7 +125,7 @@ export function Header() {
             <Menu className="w-5 h-5" />
           </motion.button>
 
-          <div className="relative w-full max-w-md hidden sm:block">
+          <div ref={searchRef} className="relative w-full max-w-md hidden sm:block">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-500" />
             <input
               ref={searchInputRef}
