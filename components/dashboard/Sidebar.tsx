@@ -65,7 +65,7 @@ export function Sidebar() {
       .catch(() => {});
 
     return () => controller.abort();
-  }, []);
+  }, [pathname]);
 
   useEffect(() => {
     if (!mobileOpen) return;
