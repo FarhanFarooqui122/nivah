@@ -32,10 +32,14 @@ export default function UploadPage() {
   const [uploadError, setUploadError] = useState<string | null>(null);
 
   useEffect(() => {
-    fetch("/api/workspaces")
+    const controller = new AbortController();
+
+    fetch("/api/workspaces", { signal: controller.signal })
       .then((res) => res.json())
       .then((data) => setWorkspaces(data.workspaces || []))
       .catch(() => {});
+
+    return () => controller.abort();
   }, []);
 
   const handleDragOver = useCallback((e: React.DragEvent) => {
