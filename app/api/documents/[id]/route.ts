@@ -8,6 +8,7 @@ import {
   MAX_TITLE_LENGTH,
 } from "@/lib/security";
 import { NextRequest, NextResponse } from "next/server";
+import { checkRateLimit, RATE_LIMITS } from "@/lib/rate-limit";
 
 export async function PATCH(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { userId } = await auth();
@@ -21,6 +22,13 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
   }
 
   const { id } = await params;
+
+  const limited = checkRateLimit(
+    `document-write:${user.id}`,
+    RATE_LIMITS.documentWrite.limit,
+    RATE_LIMITS.documentWrite.windowMs,
+  );
+  if (limited) return limited;
 
   const body = await readJsonBody(request);
   if (!body.ok) {
