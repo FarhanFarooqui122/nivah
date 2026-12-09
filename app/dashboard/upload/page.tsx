@@ -44,8 +44,12 @@ export default function UploadPage() {
 
   const handleDragOver = useCallback((e: React.DragEvent) => {
     e.preventDefault();
+    if (uploading) {
+      setDragging(false);
+      return;
+    }
     setDragging(true);
-  }, []);
+  }, [uploading]);
 
   const handleDragLeave = useCallback((e: React.DragEvent) => {
     e.preventDefault();
@@ -55,6 +59,8 @@ export default function UploadPage() {
   const handleDrop = useCallback((e: React.DragEvent) => {
     e.preventDefault();
     setDragging(false);
+    if (uploading) return;
+
     setUploadError(null);
     const droppedFiles = Array.from(e.dataTransfer.files);
     const { accepted, rejected } = splitBySize(droppedFiles);
@@ -62,12 +68,16 @@ export default function UploadPage() {
       setUploadError(rejected.map((f) => `"${f.name}" is too large (max ${MAX_FILE_SIZE_MB}MB)`).join(" "));
     }
     if (accepted.length > 0) setFiles((prev) => [...prev, ...accepted]);
-  }, []);
+  }, [uploading]);
 
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const input = e.currentTarget;
     const selected = Array.from(input.files ?? []);
     if (selected.length === 0) return;
+    if (uploading) {
+      input.value = "";
+      return;
+    }
 
     setUploadError(null);
     const { accepted, rejected } = splitBySize(selected);
@@ -161,8 +171,9 @@ export default function UploadPage() {
           multiple
           accept={ACCEPTED_STRINGS}
           onChange={handleFileSelect}
+          disabled={uploading}
           aria-label="Choose files to upload"
-          className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+          className="absolute inset-0 h-full w-full cursor-pointer opacity-0 disabled:cursor-not-allowed"
         />
         <div className="pointer-events-none">
           <div className="mb-5 flex justify-center">
