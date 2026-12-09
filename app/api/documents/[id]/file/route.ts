@@ -44,6 +44,7 @@ export async function GET(
       "Content-Disposition": `attachment; filename="${safeFileName}"`,
       "Content-Length": document.fileSize.toString(),
       "Cache-Control": "private, no-store",
+      "X-Content-Type-Options": "nosniff",
     },
   });
 }
