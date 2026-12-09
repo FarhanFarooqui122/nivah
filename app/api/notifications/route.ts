@@ -9,6 +9,7 @@ import {
   MAX_NOTIFICATION_TITLE_LENGTH,
 } from "@/lib/security";
 import { NextRequest, NextResponse } from "next/server";
+import { checkRateLimit, RATE_LIMITS } from "@/lib/rate-limit";
 
 export async function GET() {
   const { userId } = await auth();
@@ -36,6 +37,13 @@ export async function POST(request: NextRequest) {
 
   const user = await prisma.user.findUnique({ where: { clerkId: userId } });
   if (!user) return NextResponse.json({ error: "User not found" }, { status: 404 });
+
+  const limited = checkRateLimit(
+    `notification-create:${user.id}`,
+    RATE_LIMITS.notificationCreate.limit,
+    RATE_LIMITS.notificationCreate.windowMs,
+  );
+  if (limited) return limited;
 
   const body = await readJsonBody(request);
   if (!body.ok) {

@@ -22,6 +22,7 @@ export const RATE_LIMITS = {
   studyContent: { limit: 20, windowMs: 60_000 },
   export: { limit: 30, windowMs: 60_000 },
   workspaceCreate: { limit: 20, windowMs: 60_000 },
+  notificationCreate: { limit: 30, windowMs: 60_000 },
 } as const;
 
 function sweepExpired(now: number) {
