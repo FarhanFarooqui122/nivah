@@ -14,15 +14,13 @@ export async function PATCH(
 
   const { id } = await props.params;
 
-  const notification = await prisma.notification.findFirst({
+  const result = await prisma.notification.updateMany({
     where: { id, userId: user.id },
-  });
-  if (!notification) return NextResponse.json({ error: "Not found" }, { status: 404 });
-
-  await prisma.notification.update({
-    where: { id },
     data: { read: true },
   });
+  if (result.count === 0) {
+    return NextResponse.json({ error: "Not found" }, { status: 404 });
+  }
 
   return NextResponse.json({ success: true });
 }
