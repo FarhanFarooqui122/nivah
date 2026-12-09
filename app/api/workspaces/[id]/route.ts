@@ -8,6 +8,7 @@ import {
   MAX_WORKSPACE_NAME_LENGTH,
 } from "@/lib/security";
 import { NextRequest, NextResponse } from "next/server";
+import { checkRateLimit, RATE_LIMITS } from "@/lib/rate-limit";
 
 export async function GET(
   _request: NextRequest,
@@ -54,6 +55,13 @@ export async function PATCH(
   }
 
   const { id } = await params;
+
+  const limited = checkRateLimit(
+    `workspace-write:${user.id}`,
+    RATE_LIMITS.workspaceWrite.limit,
+    RATE_LIMITS.workspaceWrite.windowMs,
+  );
+  if (limited) return limited;
 
   const body = await readJsonBody(request);
   if (!body.ok) {
@@ -125,6 +133,13 @@ export async function DELETE(
   }
 
   const { id } = await params;
+
+  const limited = checkRateLimit(
+    `workspace-write:${user.id}`,
+    RATE_LIMITS.workspaceWrite.limit,
+    RATE_LIMITS.workspaceWrite.windowMs,
+  );
+  if (limited) return limited;
 
   const result = await prisma.workspace.deleteMany({
     where: { id, userId: user.id },
