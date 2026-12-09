@@ -58,7 +58,8 @@ export default async function DashboardPage() {
   // requests can no longer race into the unique clerkId constraint.
   const user = await prisma.user.upsert({
     where: { clerkId: userId },
-    update: {},
+    // Keep the stored address in sync if the Clerk identity changes email.
+    update: { email },
     create: { clerkId: userId, email },
   });
 
