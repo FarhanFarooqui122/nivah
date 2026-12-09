@@ -22,11 +22,6 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
 
   const { id } = await params;
 
-  const doc = await prisma.document.findUnique({ where: { id } });
-  if (!doc || doc.userId !== user.id) {
-    return NextResponse.json({ error: "Document not found" }, { status: 404 });
-  }
-
   const body = await readJsonBody(request);
   if (!body.ok) {
     return NextResponse.json({ error: body.error }, { status: body.status });
@@ -69,9 +64,17 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     return NextResponse.json({ error: "No valid fields provided" }, { status: 400 });
   }
 
-  const updated = await prisma.document.update({
-    where: { id },
+  const result = await prisma.document.updateMany({
+    where: { id, userId: user.id },
     data,
+  });
+
+  if (result.count === 0) {
+    return NextResponse.json({ error: "Document not found" }, { status: 404 });
+  }
+
+  const updated = await prisma.document.findUnique({
+    where: { id },
     // Skip fileBlob/textContent — the binary can be many MB and clients
     // here only check the status code.
     select: {
