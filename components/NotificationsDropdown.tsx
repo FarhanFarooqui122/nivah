@@ -144,8 +144,13 @@ export function NotificationsDropdown() {
 
             <div className="max-h-80 overflow-y-auto">
               {loading ? (
-                <div className="flex items-center justify-center py-8">
-                  <Loader2 className="w-5 h-5 text-zinc-500 animate-spin" />
+                <div
+                  role="status"
+                  aria-live="polite"
+                  className="flex items-center justify-center py-8"
+                >
+                  <Loader2 className="w-5 h-5 text-zinc-500 animate-spin" aria-hidden="true" />
+                  <span className="sr-only">Loading notifications</span>
                 </div>
               ) : notifications.length === 0 ? (
                 <div className="flex flex-col items-center justify-center py-8 text-center">
