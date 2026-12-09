@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
+import { useRouter } from "next/navigation";
 import { Menu, Moon, Sun, LogOut, User, Settings, Search, Command } from "lucide-react";
 import { NotificationsDropdown } from "@/components/NotificationsDropdown";
 import { usePathname } from "next/navigation";
@@ -14,6 +15,7 @@ import { motion, AnimatePresence } from "framer-motion";
 export function Header() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const [activeSearchIndex, setActiveSearchIndex] = useState(0);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const searchRef = useRef<HTMLDivElement>(null);
@@ -23,6 +25,7 @@ export function Header() {
   const { toggleMobile } = useSidebar();
   const { theme, toggleTheme, mounted } = useTheme();
   const pathname = usePathname();
+  const router = useRouter();
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
@@ -130,15 +133,57 @@ export function Header() {
             <input
               ref={searchInputRef}
               type="search"
+              role="combobox"
               aria-label="Search pages"
+              aria-autocomplete="list"
+              aria-haspopup="listbox"
+              aria-expanded={searchOpen}
               aria-controls="header-search-results"
+              aria-activedescendant={
+                searchOpen && filteredPages[activeSearchIndex]
+                  ? `header-search-option-${activeSearchIndex}`
+                  : undefined
+              }
               placeholder="Search Nivah... (⌘K)"
               className="w-full h-10 pl-10 pr-4 bg-zinc-950 border-2 border-[var(--color-border)] text-sm font-medium text-white placeholder-zinc-500 focus:border-purple-500 focus:outline-none focus:shadow-[3px_3px_0_0_var(--color-primary-vivid)] transition-all"
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              onFocus={() => setSearchOpen(true)}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                setActiveSearchIndex(0);
+              }}
+              onFocus={() => {
+                setSearchOpen(true);
+                setActiveSearchIndex(0);
+              }}
               onBlur={closeSearchSoon}
               onKeyDown={(e) => {
+                if (e.key === "ArrowDown") {
+                  e.preventDefault();
+                  setSearchOpen(true);
+                  if (filteredPages.length > 0) {
+                    setActiveSearchIndex((prev) => (prev + 1) % filteredPages.length);
+                  }
+                  return;
+                }
+                if (e.key === "ArrowUp") {
+                  e.preventDefault();
+                  setSearchOpen(true);
+                  if (filteredPages.length > 0) {
+                    setActiveSearchIndex(
+                      (prev) => (prev - 1 + filteredPages.length) % filteredPages.length,
+                    );
+                  }
+                  return;
+                }
+                if (e.key === "Enter") {
+                  const page = filteredPages[activeSearchIndex];
+                  if (page) {
+                    e.preventDefault();
+                    setSearchOpen(false);
+                    router.push(page.href);
+                  }
+                  return;
+                }
                 if (e.key === "Escape") {
                   setSearchOpen(false);
                   searchInputRef.current?.blur();
@@ -149,6 +194,8 @@ export function Header() {
               {searchOpen && (
                 <motion.div
                   id="header-search-results"
+                  role="listbox"
+                  aria-label="Page results"
                   initial={{ opacity: 0, y: -8, scale: 0.98 }}
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   exit={{ opacity: 0, y: -8, scale: 0.98 }}
@@ -158,14 +205,19 @@ export function Header() {
                   {filteredPages.length === 0 ? (
                     <p className="px-4 py-3 text-sm text-zinc-500">No pages match &ldquo;{searchQuery}&rdquo;</p>
                   ) : (
-                    filteredPages.map((page) => (
+                    filteredPages.map((page, index) => (
                         <Link
                         key={page.name}
+                        id={`header-search-option-${index}`}
+                        role="option"
+                        aria-selected={index === activeSearchIndex}
                         href={page.href}
                         onClick={() => setSearchOpen(false)}
+                        onMouseEnter={() => setActiveSearchIndex(index)}
                         className={cn(
                           "flex items-center gap-3 px-4 py-3 border-b-2 border-zinc-800 last:border-b-0 hover:bg-zinc-800 transition-colors",
-                          pathname === page.href && "bg-purple-500/10 text-purple-600 dark:text-purple-400"
+                          pathname === page.href && "bg-purple-500/10 text-purple-600 dark:text-purple-400",
+                          index === activeSearchIndex && "bg-zinc-800"
                         )}
                       >
                         <Command className="w-4 h-4 text-zinc-500" />
