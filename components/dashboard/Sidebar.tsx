@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import {
@@ -51,6 +51,7 @@ export function Sidebar() {
   const searchParams = useSearchParams();
   const [workspaceList, setWorkspaceList] = useState<{ id: string; name: string }[]>([]);
   const [recentChats, setRecentChats] = useState<{ id: string; title: string }[]>([]);
+  const mobileAsideRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -70,11 +71,46 @@ export function Sidebar() {
   useEffect(() => {
     if (!mobileOpen) return;
 
+    const previousFocus =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const aside = mobileAsideRef.current;
+    const focusables = aside
+      ? Array.from(
+          aside.querySelectorAll<HTMLElement>(
+            'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+          ),
+        )
+      : [];
+
+    aside?.querySelector<HTMLElement>("[data-mobile-close]")?.focus();
+
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") closeMobile();
+      if (e.key === "Escape") {
+        closeMobile();
+        return;
+      }
+      if (e.key !== "Tab" || focusables.length === 0) return;
+
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
     };
+
     document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      document.body.style.overflow = previousOverflow;
+      previousFocus?.focus();
+    };
   }, [mobileOpen, closeMobile]);
 
   // The mobile drawer always renders expanded — a collapsed desktop sidebar
@@ -108,6 +144,7 @@ export function Sidebar() {
         <div className="flex items-center gap-1">
           <button
             onClick={closeMobile}
+            data-mobile-close
             className="cursor-pointer border-2 border-transparent p-1.5 text-zinc-400 transition-colors select-none hover:border-[var(--color-border)] hover:bg-zinc-800 hover:text-white lg:hidden"
             aria-label="Close sidebar"
           >
@@ -376,6 +413,7 @@ export function Sidebar() {
             onClick={closeMobile}
           />
           <motion.aside
+            ref={mobileAsideRef}
             role="dialog"
             aria-modal="true"
             aria-label="Navigation menu"
