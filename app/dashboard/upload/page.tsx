@@ -98,6 +98,7 @@ export default function UploadPage() {
     if (files.length === 0) return;
     setUploading(true);
     setUploadError(null);
+    const uploadedIndexes: number[] = [];
 
     try {
       for (let i = 0; i < files.length; i++) {
@@ -137,12 +138,19 @@ export default function UploadPage() {
         });
 
         setUploadProgress((prev) => ({ ...prev, [i]: 100 }));
+        uploadedIndexes.push(i);
       }
 
       setFiles([]);
       router.refresh();
       router.push("/dashboard/documents");
     } catch (error) {
+      if (uploadedIndexes.length > 0) {
+        // Keep only files that still need uploading so a retry can't duplicate
+        // documents that already succeeded before the failure.
+        setFiles((prev) => prev.filter((_, index) => !uploadedIndexes.includes(index)));
+        setUploadProgress({});
+      }
       setUploadError(error instanceof Error ? error.message : "Upload failed");
     } finally {
       setUploading(false);
