@@ -1,6 +1,7 @@
 import { auth } from "@clerk/nextjs/server";
 import { prisma } from "@/lib/prisma";
 import { deleteDocumentForUser } from "@/lib/delete-document";
+import { checkRateLimit, RATE_LIMITS } from "@/lib/rate-limit";
 import { NextResponse } from "next/server";
 
 export async function GET() {
@@ -42,6 +43,13 @@ export async function DELETE(request: Request) {
   if (!user) {
     return NextResponse.json({ error: "User not found" }, { status: 404 });
   }
+
+  const limited = checkRateLimit(
+    `document-delete:${user.id}`,
+    RATE_LIMITS.documentDelete.limit,
+    RATE_LIMITS.documentDelete.windowMs,
+  );
+  if (limited) return limited;
 
   const { searchParams } = new URL(request.url);
   const id = searchParams.get("id");
