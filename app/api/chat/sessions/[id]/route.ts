@@ -18,12 +18,12 @@ export async function DELETE(
 
   const { id } = await params;
 
-  const session = await prisma.chatSession.findUnique({ where: { id } });
-  if (!session || session.userId !== user.id) {
+  const result = await prisma.chatSession.deleteMany({
+    where: { id, userId: user.id },
+  });
+  if (result.count === 0) {
     return NextResponse.json({ error: "Session not found" }, { status: 404 });
   }
-
-  await prisma.chatSession.delete({ where: { id } });
 
   return NextResponse.json({ success: true });
 }
