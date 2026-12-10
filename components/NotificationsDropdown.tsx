@@ -77,13 +77,16 @@ export function NotificationsDropdown() {
   }, [fetchNotifications]);
 
   const markAsRead = async (id: string) => {
+    const wasUnread = notifications.some((n) => n.id === id && !n.read);
     try {
       const res = await fetch(`/api/notifications/${id}/read`, { method: "PATCH" });
       if (!res.ok) return;
       setNotifications((prev) =>
         prev.map((n) => (n.id === id ? { ...n, read: true } : n))
       );
-      setUnreadCount((prev) => Math.max(0, prev - 1));
+      if (wasUnread) {
+        setUnreadCount((prev) => Math.max(0, prev - 1));
+      }
     } catch {
       // silently fail
     }
