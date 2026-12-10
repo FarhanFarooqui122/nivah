@@ -204,8 +204,9 @@ export function DocumentsClient({ documents, initialFilter, workspaces = [] }: {
       setTimeout(() => setExportMsg(null), 3000);
     } catch {
       setExportMsg("Failed to copy to clipboard");
+    } finally {
+      setExporting(false);
     }
-    setExporting(false);
   };
 
   return (
