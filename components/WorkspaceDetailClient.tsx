@@ -49,6 +49,7 @@ export function WorkspaceDetailClient({
       <div className="flex items-center gap-4">
         <Link
           href="/dashboard/workspaces"
+          aria-label="Back to workspaces"
           className="p-2 hover:bg-zinc-800 rounded-xl text-zinc-400 hover:text-white transition-all"
         >
           <ArrowLeft className="w-5 h-5" />

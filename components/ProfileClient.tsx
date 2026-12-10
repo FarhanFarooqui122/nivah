@@ -48,6 +48,7 @@ export function ProfileClient({ stats }: { stats: ProfileStats }) {
           </div>
           <Link
             href="/dashboard/settings"
+            aria-label="Profile settings"
             className="p-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-400 hover:text-white transition-colors"
           >
             <Settings className="w-5 h-5" />

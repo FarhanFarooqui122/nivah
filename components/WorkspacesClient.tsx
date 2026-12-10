@@ -212,6 +212,7 @@ export function WorkspacesClient({ workspaces: initial }: { workspaces: Workspac
                       <button
                         onClick={(e) => { e.stopPropagation(); startEdit(workspace); }}
                         className="p-1.5 hover:bg-zinc-800 rounded-lg text-zinc-400 hover:text-white transition-colors"
+                        aria-label={`Edit ${workspace.name}`}
                         title="Edit"
                       >
                         <Edit3 className="w-4 h-4" />
@@ -219,6 +220,7 @@ export function WorkspacesClient({ workspaces: initial }: { workspaces: Workspac
                       <button
                         onClick={(e) => { e.stopPropagation(); handleDelete(workspace.id); }}
                         className="p-1.5 hover:bg-red-900/30 rounded-lg text-zinc-400 hover:text-red-400 transition-colors"
+                        aria-label={`Delete ${workspace.name}`}
                         title="Delete"
                       >
                         <Trash2 className="w-4 h-4" />
