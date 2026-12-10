@@ -193,8 +193,18 @@ export function DocumentDetailClient({
             />
           ) : (
             <h1
-              className="headline cursor-pointer truncate text-3xl text-white transition-colors hover:text-purple-400 sm:text-4xl"
+              role="button"
+              tabIndex={0}
+              className="headline cursor-pointer truncate text-3xl text-white transition-colors hover:text-purple-400 focus-ring-brand sm:text-4xl"
               onClick={() => { setTitleDraft(document.title); setEditing(true); }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  setTitleDraft(document.title);
+                  setEditing(true);
+                }
+              }}
+              aria-label={`Rename ${document.title}`}
               title="Click to rename"
             >
               {document.title}
