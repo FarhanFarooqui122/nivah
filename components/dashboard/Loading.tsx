@@ -1,6 +1,7 @@
 "use client";
 
 import { cn } from "@/lib/utils";
+import { NivahLogo } from "@/components/Icons";
 
 export function Loading() {
   return (
@@ -12,15 +13,12 @@ export function Loading() {
         "flex min-h-[60vh] flex-col items-center justify-center border-2 border-[var(--color-border)] bg-zinc-900 p-8"
       )}
     >
-      <svg
-        className="mx-auto h-12 w-12 animate-spin text-purple-500"
-        viewBox="0 0 24 24"
-        fill="none"
-        aria-hidden="true"
-      >
-        <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" className="opacity-25" />
-        <path d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" fill="currentColor" className="opacity-75" />
-      </svg>
+      <div aria-hidden="true" className="flex flex-col items-center">
+        <NivahLogo className="h-12 w-12" />
+        <div className="mt-4 h-1.5 w-32 overflow-hidden bg-zinc-800">
+          <div className="h-full w-1/2 animate-pulse bg-purple-500" />
+        </div>
+      </div>
       <p className="kicker mt-4">Loading...</p>
     </div>
   );
