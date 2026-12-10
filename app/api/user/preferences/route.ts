@@ -1,6 +1,7 @@
 import { auth } from "@clerk/nextjs/server";
 import { prisma } from "@/lib/prisma";
 import { isRecord, readJsonBody } from "@/lib/security";
+import { checkRateLimit, RATE_LIMITS } from "@/lib/rate-limit";
 import { NextRequest, NextResponse } from "next/server";
 
 export async function PATCH(request: NextRequest) {
@@ -9,6 +10,13 @@ export async function PATCH(request: NextRequest) {
 
   const user = await prisma.user.findUnique({ where: { clerkId: userId } });
   if (!user) return NextResponse.json({ error: "User not found" }, { status: 404 });
+
+  const limited = checkRateLimit(
+    `preferences:${user.id}`,
+    RATE_LIMITS.preferences.limit,
+    RATE_LIMITS.preferences.windowMs,
+  );
+  if (limited) return limited;
 
   const body = await readJsonBody(request);
   if (!body.ok) {
