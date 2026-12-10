@@ -60,10 +60,13 @@ Write a concise summary (2-4 paragraphs) that captures the essential information
 
     const summary = result.text?.trim() || "Failed to generate summary.";
 
-    await prisma.document.update({
-      where: { id },
+    const updated = await prisma.document.updateMany({
+      where: { id, userId: user.id },
       data: { summary },
     });
+    if (updated.count === 0) {
+      return NextResponse.json({ error: "Document not found" }, { status: 404 });
+    }
 
     await createNotification(
       user.id,
