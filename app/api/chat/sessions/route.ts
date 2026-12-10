@@ -1,5 +1,6 @@
 import { auth } from "@clerk/nextjs/server";
 import { prisma } from "@/lib/prisma";
+import { boundedString, isRecord, readJsonBody } from "@/lib/security";
 import { NextRequest, NextResponse } from "next/server";
 
 export async function GET() {
@@ -39,17 +40,19 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "User not found" }, { status: 404 });
   }
 
-  let title: unknown;
-  try {
-    const body = await request.json();
-    title = body?.title;
-  } catch {
+  const body = await readJsonBody(request);
+  if (!body.ok) {
+    return NextResponse.json({ error: body.error }, { status: body.status });
+  }
+  if (!isRecord(body.data)) {
     return NextResponse.json({ error: "Invalid request body" }, { status: 400 });
   }
 
+  const title = boundedString(body.data.title, 80);
+
   const session = await prisma.chatSession.create({
     data: {
-      title: typeof title === "string" && title.trim() ? title.trim().slice(0, 80) : "New Chat",
+      title: title || "New Chat",
       userId: user.id,
     },
   });
