@@ -22,15 +22,17 @@ export default async function DocumentDetailPage(props: { params: Promise<{ id: 
     content: string;
     chunkIndex: number;
     charCount: number;
-    embedding: number[] | null;
+    hasEmbedding: boolean;
     createdAt: Date;
   }[]>`
-    SELECT "id", "content", "chunkIndex", "charCount", "embedding", "createdAt" FROM "DocumentChunk"
+    SELECT "id", "content", "chunkIndex", "charCount",
+           ("embedding" IS NOT NULL) AS "hasEmbedding", "createdAt"
+    FROM "DocumentChunk"
     WHERE "documentId" = ${id}
     ORDER BY "chunkIndex" ASC
   `;
 
-  const embeddedCount = chunks.filter((c) => c.embedding).length;
+  const embeddedCount = chunks.filter((c) => c.hasEmbedding).length;
 
   return (
     <DocumentDetailClient

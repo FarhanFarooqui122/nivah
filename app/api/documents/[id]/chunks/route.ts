@@ -32,10 +32,12 @@ export async function GET(
     content: string;
     chunkIndex: number;
     charCount: number;
-    embedding: number[] | null;
+    hasEmbedding: boolean;
     createdAt: Date;
   }[]>`
-    SELECT "id", "documentId", "content", "chunkIndex", "charCount", "embedding", "createdAt" FROM "DocumentChunk"
+    SELECT "id", "documentId", "content", "chunkIndex", "charCount",
+           ("embedding" IS NOT NULL) AS "hasEmbedding", "createdAt"
+    FROM "DocumentChunk"
     WHERE "documentId" = ${id}
     ORDER BY "chunkIndex" ASC
   `;
