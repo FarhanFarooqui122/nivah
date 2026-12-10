@@ -27,6 +27,7 @@ export const RATE_LIMITS = {
   workspaceWrite: { limit: 60, windowMs: 60_000 },
   chatSessionCreate: { limit: 30, windowMs: 60_000 },
   preferences: { limit: 30, windowMs: 60_000 },
+  accountDelete: { limit: 3, windowMs: 60_000 },
 } as const;
 
 function sweepExpired(now: number) {
