@@ -633,18 +633,20 @@ Open [http://localhost:3000](http://localhost:3000) in your browser.
 
 ### Tests
 
-Vitest runs seven suites (63 tests) with `npm test`. `vitest.config.ts` uses the Node environment, an
+Vitest runs nine suites (69 tests) with `npm test`. `vitest.config.ts` uses the Node environment, an
 `@` alias and `**/*.test.{ts,tsx}`:
 
 | Suite | Cases | What is asserted |
 | --- | --- | --- |
 | `lib/chunker.test.ts` | 11 | Max-size slicing, short text, empty text → `[]`, whitespace preserved, fixed-step slicing (1600 chars → a 1000-char and an 800-char chunk), sequential `chunkIndex`, text exactly `CHUNK_SIZE`, `charCount`, just-over-size text, overlap continuity, full input coverage |
 | `lib/rate-limit.test.ts` | 6 | Requests are allowed up to the limit and `remaining` decrements, the next request is blocked, the bucket resets after the window, separate keys are independent, `checkRateLimit` returns `null` when allowed and a 429 with `Retry-After` when blocked |
-| `lib/utils.test.ts` | 14 | `cn` merging, byte formatting across units and invalid sizes, `formatDate` output and invalid dates, relative time for minutes/hours/days and invalid timestamps |
+| `lib/utils.test.ts` | 15 | `cn` merging, byte formatting across units and invalid sizes, `formatDate` output and invalid dates, relative time for minutes/hours/days and invalid timestamps |
 | `lib/plans.test.ts` | 4 | Free/Pro keys, storage labels match byte limits, Pro gives more storage and connections at a higher price, every tier has a name and a positive connection allowance |
 | `lib/upload-limits.test.ts` | 5 | The 10 MB cap and its megabyte label stay in sync; supported extensions and MIME types are accepted; executables, HTML, and archives are rejected |
-| `lib/security.test.ts` | 13 | JSON body parsing and the 1 MiB limit, malformed JSON and invalid `Content-Length` rejection, plain-object checks, bounded strings, internal-only links, and `topK` normalization |
+| `lib/security.test.ts` | 14 | JSON body parsing and the 1 MiB limit, malformed JSON and invalid `Content-Length` rejection, plain-object checks, bounded strings, internal-only links, and `topK` normalization |
 | `lib/embeddings.test.ts` | 10 | pgvector literal formatting, 3072 dimensions, empty and blank batches, wrong-length and non-finite vectors rejected, API errors return `null` |
+| `components/dashboard/Error.test.tsx` | 2 | Renders an alert with a retry action, and omits the retry action when no handler is provided |
+| `components/dashboard/Loading.test.tsx` | 2 | The wrapper does not rotate and only the spinner animates; the loading status uses `role="status"` and `aria-live="polite"` |
 
 The rate-limit and relative-time tests use Vitest fake timers (`vi.useFakeTimers`) to advance time without
 sleeping. `vitest.config.ts` sets a dummy `GOOGLE_API_KEY` so importing the embedding client is
