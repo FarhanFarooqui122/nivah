@@ -81,20 +81,6 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Enforce the plan's total storage quota (Free 500 MB / Pro 50 GB).
-    const plan = user.plan === "pro" ? PLANS.PRO : PLANS.FREE;
-    const storage = await prisma.document.aggregate({
-      _sum: { fileSize: true },
-      where: { userId: user.id },
-    });
-    const usedBytes = storage._sum.fileSize ?? 0;
-    if (usedBytes + file.size > plan.storageLimit) {
-      return NextResponse.json(
-        { error: `Storage limit reached (${plan.storageLabel} on the ${plan.name} plan). Delete documents or upgrade to Pro for more storage.` },
-        { status: 413 },
-      );
-    }
-
     if (workspaceId) {
       const workspace = await prisma.workspace.findFirst({
         where: { id: workspaceId, userId: user.id },
@@ -109,29 +95,49 @@ export async function POST(request: NextRequest) {
 
     const textContent = await extractText(buffer, file.type, fileName);
 
-    const document = await prisma.document.create({
-      data: {
-        title,
-        fileName,
-        fileType: file.type || "application/octet-stream",
-        fileSize: file.size,
-        fileUrl: "",
-        fileBlob: buffer,
-        textContent,
-        userId: user.id,
-        workspaceId: workspaceId || null,
-      },
+    // Lock the user's row while checking usage and inserting the document. The
+    // inserted row reserves its bytes before another upload can pass the check.
+    const plan = user.plan === "pro" ? PLANS.PRO : PLANS.FREE;
+    const document = await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${user.id} FOR UPDATE`;
+
+      const storage = await tx.document.aggregate({
+        _sum: { fileSize: true },
+        where: { userId: user.id },
+      });
+      const usedBytes = storage._sum.fileSize ?? 0;
+      if (usedBytes + file.size > plan.storageLimit) return null;
+
+      const created = await tx.document.create({
+        data: {
+          title,
+          fileName,
+          fileType: file.type || "application/octet-stream",
+          fileSize: file.size,
+          fileUrl: "",
+          fileBlob: buffer,
+          textContent,
+          userId: user.id,
+          workspaceId: workspaceId || null,
+        },
+      });
+
+      return tx.document.update({
+        where: { id: created.id },
+        data: { fileUrl: `/api/documents/${created.id}/file` },
+      });
     });
+
+    if (!document) {
+      return NextResponse.json(
+        { error: `Storage limit reached (${plan.storageLabel} on the ${plan.name} plan). Delete documents or upgrade to Pro for more storage.` },
+        { status: 413 },
+      );
+    }
 
     let chunkCount = 0;
 
     try {
-      await prisma.document.update({
-        where: { id: document.id },
-        data: { fileUrl: `/api/documents/${document.id}/file` },
-      });
-      document.fileUrl = `/api/documents/${document.id}/file`;
-
       if (textContent && textContent.length > 0) {
         const chunks = chunkText(textContent);
         chunkCount = chunks.length;
